@@ -176,7 +176,7 @@ function run(D){
   }
   const hexL=L.layerGroup().addTo(map);
   const brk=h=>`<b>${fmt(h.n)} BSL${h.n>1?'s':''}</b>${h.l?' &middot; hex '+esc(h.l):''}<br><span style="color:#c0392b">${h.s[0]} unserved</span> &middot; <span style="color:#b07c00">${h.s[1]} underserved</span> &middot; <span style="color:#2e8b57">${h.s[2]} served</span><br>${h.f} funded${h.r2?` &middot; <b style="color:#C55A11">${h.r2} Round 2</b>`:''}${FS.size?`<br><i>${mcount(h)} match your filters</i>`:''}`;
-  H.forEach(h=>{h.layer=L.polygon(h.b,styleOf(h)).addTo(hexL);h.layer.on('mouseover',e=>{if(visible(h))h.layer.bindPopup(brk(h),{closeButton:false,autoPan:false,className:'hov'}).openPopup(e.latlng)});h.layer.on('mouseout',()=>{h.layer.closePopup();h.layer.unbindPopup()});h.layer.on('click',()=>{if(visible(h))openHex(h)});
+  H.forEach(h=>{h.layer=L.polygon(h.b,styleOf(h)).addTo(hexL);h.layer.on('mouseover',e=>{if(visible(h))h.layer.bindPopup(brk(h),{closeButton:false,autoPan:false,className:'hov'}).openPopup(e.latlng)});h.layer.on('mouseout',()=>{h.layer.closePopup();h.layer.unbindPopup()});h.layer.on('click',()=>{if(!visible(h))return;openHex(h);if(KEY&&map.getZoom()<15)map.flyToBounds(L.latLngBounds(h.b),{maxZoom:17,padding:[30,30],duration:.6})});
     if(h.r2&&h.l)h.layer.bindTooltip(`${esc(h.l)} &middot; ${h.r2}`,{permanent:true,direction:'center',className:'hxl',opacity:1})});
   function restyle(){H.forEach(h=>h.layer.setStyle(styleOf(h)));$('leg').innerHTML=FS.size&&mode=='st'?`<span>Hexes shaded by how many BSLs match your filter (darker = more). Hover a hex for its full breakdown.</span>`:legs[mode]+'<span>Hover a hex for its breakdown.</span>';labels()}
   $('mode').addEventListener('change',e=>{mode=e.target.value;restyle()});
