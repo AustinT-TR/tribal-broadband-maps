@@ -84,6 +84,9 @@ td.r,th.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
     <div class="lab">Basemap</div>
     <select class="sel" id="bm" aria-label="Basemap"><option value="">Drawn (roads, towns)</option><option value="topo">Esri topographic</option><option value="sat">Esri satellite</option></select>
     <div class="note" id="bmn">Topo and satellite load when this file is opened in a regular browser.</div>
+    <div class="lab">Building estimates (TR internal)</div>
+    <form class="row" id="uf"><input id="pw" type="password" autocomplete="off" placeholder="Passphrase" aria-label="Passphrase"><button class="btn">Unlock</button></form>
+    <div class="note" id="um">Estimated BSL buildings from open building footprints, scored and matched to FCC location data. About 87% of picked buildings were real BSLs when checked against the FCC map. Shows when a Tribe is selected and you zoom in close.</div>
     <div class="lab">Exact points (Fabric licensees only)</div>
     <label class="btn ghost" style="display:inline-flex;align-items:center;cursor:pointer">Load Fabric CSV<input type="file" id="fab" accept=".csv,text/csv" hidden></label>
     <div class="note">A Tribe or ISP with a CostQuest Fabric license can load its file (location_id, latitude, longitude) to plot every BSL at its exact spot. The file stays in this browser and is never uploaded.</div>
@@ -107,7 +110,7 @@ const fmt=n=>n.toLocaleString('en-US');
 const SC=['#c0392b','#e0a526','#2e8b57'],SN=['Unserved','Underserved','Served'];
 const $=id=>document.getElementById(id);
 const msg=$('msg');
-const map=L.map('map',{zoomSnap:.5,preferCanvas:true}).setView([34.3,-111.7],7);
+const map=L.map('map',{zoomSnap:.5,preferCanvas:true}).setView([34.3,-111.7],7);window._map=map;
 const tiles={topo:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:17,attribution:'Esri'}),sat:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:18,attribution:'Esri'})};
 let curT=null;$('bm').addEventListener('change',e=>{if(curT)map.removeLayer(curT);curT=tiles[e.target.value]||null;if(curT)curT.addTo(map).bringToBack()});
 map.attributionControl.setPrefix('FCC, ACA, Census TIGER');
@@ -139,6 +142,7 @@ function run(D){
   function drawPlaces(){plL.clearLayers();const z=map.getZoom(),b=map.getBounds().pad(.1);const min=z>=11?0:z>=10?2e6:z>=9?8e6:z>=8?3e7:1.5e8;
     D.places.forEach(p=>{if(p[3]<min||!b.contains([p[1],p[2]]))return;plL.addLayer(L.marker([p[1],p[2]],{interactive:false,icon:L.divIcon({className:'pl'+(p[3]>1e8?' big':''),html:esc(p[0]),iconSize:null})}))})}
   const tnL=L.layerGroup();TL.forEach((t,i)=>{const b=tb[t]||(byT[i].length?L.latLngBounds(byT[i].flatMap(h=>h.b)):null);if(b)tnL.addLayer(L.marker(b.getCenter(),{interactive:false,icon:L.divIcon({className:'tn',html:esc(t),iconSize:null})}))});
+  let KEY=null,META=null;
   // filters
   const FK=[['un','Unserved'],['uu','Underserved'],['sv','Served'],['fu','Funded'],['nf','Not funded'],['r2','Round 2']];
   const FS=new Set();let selT=null;
@@ -167,6 +171,7 @@ function run(D){
     if(mode=='r2'){if(!h.r2)return{stroke:false,fill:false};return{stroke:true,fill:true,color:'#7F2704',weight:1,fillColor:r2c(h.r2),fillOpacity:.85}}
     if(mode=='fu'){const s=h.f/h.n;return{stroke:true,fill:true,color:'#fff',weight:.4,fillColor:s==0?'#c9c3b6':s>=.999?'#1F3864':'#6b8fd6',fillOpacity:.8}}
     const sv=h.s[2]/h.n,un=h.s[0]/h.n;const c=sv>=.75?SC[2]:un>=.5?SC[0]:SC[1];
+    if(KEY&&selT!==null&&map.getZoom()>=13){const sv=h.s[2]/h.n,un=h.s[0]/h.n;return{stroke:true,fill:true,color:h.r2?'#C55A11':'#8a8f99',weight:h.r2?2:.8,fillColor:sv>=.75?SC[2]:un>=.5?SC[0]:SC[1],fillOpacity:.1}}
     return{stroke:true,fill:true,color:h.r2?'#C55A11':'#fff',weight:h.r2?2.2:.4,fillColor:c,fillOpacity:.72};
   }
   const hexL=L.layerGroup().addTo(map);
@@ -238,6 +243,27 @@ function run(D){
       fabL.clearLayers();let k=0;for(let j=1;j<lines.length;j++){const c=lines[j].split(',');const r=st[(c[ci]||'').replace(/"/g,'')];if(!r)continue;
         const m=L.circleMarker([+c[la],+c[lo]],{radius:r[3]?6:4,color:r[3]?'#C55A11':'#fff',weight:r[3]?2:1,fillColor:SC[r[2]],fillOpacity:.95}).addTo(fabL);m.bindPopup(locHTML(r),{maxWidth:320});k++}
       msg.textContent=`Plotted ${fmt(k)} Tribal-land BSLs at exact locations.`;e.target.value=''})});
+  // ---- locked building layer
+const BL={},bpend={};const bldL=L.layerGroup().addTo(map);
+  const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+  async function derive(pw){META=META||await getJSON('bmeta.json','bmeta');const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw.trim().toLowerCase()),'PBKDF2',false,['deriveKey']);
+    return crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(META.salt),iterations:META.iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt'])}
+  async function dec(buf){const iv=buf.slice(0,12),ct=buf.slice(12);const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv},KEY,ct);
+    return JSON.parse(await new Response(new Blob([pt]).stream().pipeThrough(new DecompressionStream('gzip'))).text())}
+  const getBin=(f,id)=>{const el=document.getElementById(id);if(el)return Promise.resolve(b64(el.textContent.trim()));return fetch(f).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(a=>new Uint8Array(a))};
+  $('uf').addEventListener('submit',async e=>{e.preventDefault();const um=$('um');um.textContent='Checking…';
+    try{KEY=await derive($('pw').value);const chk=await dec(b64(META.check));if(chk!=='ok')throw 0;$('uf').style.display='none';um.innerHTML='<b style="color:#2e8b57">Unlocked.</b> Pick a Tribe and zoom in close to see estimated BSL buildings. Green, amber, red = status; purple = the BSLs at that spot have mixed statuses; orange outline = Round 2. Click a building for its candidate location IDs.';drawB()}
+    catch(_){KEY=null;um.innerHTML='<b style="color:#c0392b">That passphrase didn\'t work.</b>'}});
+  function loadB(i){if(BL[i])return Promise.resolve(BL[i]);if(bpend[i])return bpend[i];return bpend[i]=getBin(`bld_${i}.bin`,`bld_${i}`).then(dec).then(d=>BL[i]=d)}
+  function drawB(){bldL.clearLayers();if(!KEY||selT===null||map.getZoom()<13)return;const i=selT;
+    Promise.all([loadB(i),loadT(i)]).then(([d])=>{if(selT!==i||map.getZoom()<13)return;const byId={};LOC[i].forEach(r=>byId[r[0]]=r);const vb=map.getBounds().pad(.2);
+      d.b.forEach(x=>{const co=x[2];let inV=false;const pts=[];for(let k=0;k<co.length;k+=2){pts.push([co[k],co[k+1]]);if(!inV&&vb.contains([co[k],co[k+1]]))inV=true}if(!inV)return;
+        const rs=d.c[x[0]].map(id=>byId[id]).filter(Boolean);if(FS.size&&!rs.some(locOK))return;
+        const sts=new Set(rs.map(r=>r[2]));const col=sts.size==1?SC[[...sts][0]]:'#8e6fc1';const r2=rs.some(r=>r[3]);
+        const p=L.polygon(pts,{color:r2?'#C55A11':'#1b2230',weight:r2?2.5:1,fillColor:col,fillOpacity:.9}).addTo(bldL);
+        p.on('click',ev=>{L.DomEvent.stopPropagation(ev);det.innerHTML=`<button class="back" type="button" id="bk">&larr; ${esc(TL[i])}</button><h2>Estimated BSL building</h2><p class="note">TR internal estimate (score ${x[1]}). This building is one of the BSLs in its Census block and hex, but which location ID is which house isn't known. Candidates:</p>${rs.map(locHTML).join('')}`;home.style.display='none';$('bk').onclick=()=>showTribe(i,false,true);document.querySelector('aside').scrollTop=0})})})}
+  map.on('zoomend moveend',drawB);map.on('zoomend',()=>{if(KEY)H.forEach(h=>h.layer.setStyle(styleOf(h)))});
+  const _rs=restyle;restyle=function(){_rs();drawB()};
   function fromHash(){const s=location.hash.slice(1);const i=TL.findIndex(t=>slug(t)==s);if(i>=0)showTribe(i,false)}
   window.addEventListener('hashchange',fromHash);
   syncChips();restyle();fromHash();
