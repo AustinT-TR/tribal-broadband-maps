@@ -10,12 +10,13 @@ concurrency:
   cancel-in-progress: false
 jobs:
   record:
-    if: startsWith(github.event.issue.title, 'confirm ') || startsWith(github.event.issue.title, 'unconfirm ')
+    if: startsWith(github.event.issue.title, 'confirm') || startsWith(github.event.issue.title, 'unconfirm ')
     runs-on: ubuntu-latest
     env:
       ALLOWED: "AustinT-TR"
       AUTHOR: ${{ github.event.issue.user.login }}
       TITLE: ${{ github.event.issue.title }}
+      BODY: ${{ github.event.issue.body }}
       NUM: ${{ github.event.issue.number }}
       GH_TOKEN: ${{ github.token }}
     steps:
