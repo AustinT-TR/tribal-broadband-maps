@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AZ Tribal Broadband Map</title>
-<meta name="claude:search" content="Interactive map of every broadband serviceable location on Arizona Tribal lands, shaded by service status, with BEAD Benefit of the Bargain Round 2 eligible locations outlined. Pick a Tribe for its totals, click a hexagon to list each location with its providers, speeds and funding, or search a location ID. Looks like a survey field map with a data margin.">
+<script>window.CFG={"state": "Arizona", "center": [34.3, -111.7], "zoom": 7, "bounds": [[31.3, -114.8], [37, -109]], "r2": "Dec 7, 2026", "attr": "FCC, ACA, Census TIGER"}</script>
+<meta name="claude:search" content="Interactive map of every broadband serviceable location on Arizona Tribal lands, shaded by service status, with BEAD Round 2 locations outlined where published. Pick a Tribe for its totals, click a hexagon to list each location with its providers, speeds and funding, or search a location ID. Looks like a survey field map with a data margin.">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;800&display=swap" rel="stylesheet">
@@ -26,10 +27,10 @@ button,input,select{font:inherit;color:inherit}
 <style>
 header{padding:12px max(2vw,14px) 10px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:4px 22px;align-items:baseline}
 h1{margin:0;font-size:clamp(20px,2.3vw,27px);line-height:1.1;font-weight:800;color:var(--navy);text-wrap:balance}
-.sub{color:var(--mute);font-size:14px}.sub b{color:var(--org)}
+.sub{color:var(--mute);font-size:14px}.sub b{color:var(--org)}.stsw{display:flex;gap:4px;margin-left:auto}.stsw a{font-size:13px;font-weight:600;padding:3px 10px;border:1.5px solid var(--line);border-radius:14px;color:var(--navy);text-decoration:none}.stsw a[aria-current]{background:var(--navy);color:#fff;border-color:var(--navy)}.nor2 .r2only{display:none!important}
 </style>
 <header>
-  <h1>Broadband on Arizona Tribal land</h1>
+  <h1>Broadband on Arizona Tribal land</h1><nav class="stsw" aria-label="State"><a href="../az/" aria-current="page">Arizona</a><a href="../nm/">New Mexico</a></nav>
   <div class="sub" id="hsub">Loading locations…</div>
 </header>
 <style>
@@ -75,7 +76,7 @@ td.r,th.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
     <div id="det"></div>
     <div id="home">
       <div class="lab">Shade hexes by</div>
-      <select class="sel" id="mode" aria-label="Map shading"><option value="st">Service status, all BSLs</option><option value="r2">BOTB Round 2 locations only</option><option value="fu">Funding: share with an enforceable commitment</option></select>
+      <select class="sel" id="mode" aria-label="Map shading"><option value="st">Service status, all BSLs</option><option value="r2" class="r2only">BOTB Round 2 locations only</option><option value="fu">Funding: share with an enforceable commitment</option></select>
       <div class="leg" id="leg" style="margin-top:6px"></div>
       <div class="lab">Show only hexes with</div><div class="chips" id="chips"></div>
       <div class="lab">Tribes (BSLs on Arizona land)</div>
@@ -114,10 +115,11 @@ const fmt=n=>n.toLocaleString('en-US');
 const SC=['#c0392b','#e0a526','#2e8b57'],SN=['Unserved','Underserved','Served'];
 const $=id=>document.getElementById(id);
 const msg=$('msg');
-const map=L.map('map',{zoomSnap:.5,preferCanvas:true}).setView([34.3,-111.7],7);window._map=map;
+if(!CFG.r2)document.body.classList.add('nor2');
+const map=L.map('map',{zoomSnap:.5,preferCanvas:true}).setView(CFG.center,CFG.zoom);window._map=map;
 const tiles={topo:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:17,attribution:'Esri'}),sat:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:18,attribution:'Esri'})};
 let curT=null;$('bm').addEventListener('change',e=>{if(curT)map.removeLayer(curT);curT=tiles[e.target.value]||null;if(curT)curT.addTo(map).bringToBack()});
-map.attributionControl.setPrefix('FCC, ACA, Census TIGER');
+map.attributionControl.setPrefix(CFG.attr);
 const inline=id=>{const el=document.getElementById(id);return el?JSON.parse(el.textContent):null};
 const getJSON=(f,id)=>{const x=inline(id);return x?Promise.resolve(x):fetch(f).then(r=>{if(!r.ok)throw 0;return r.json()})};
 if(inline('core'))$('bmn').textContent='Topo and satellite basemaps load from Esri when online.';
@@ -136,7 +138,7 @@ function run(D){
   const HI={};H.forEach(h=>HI[h.i]=h);
   const byT=TL.map(()=>[]);H.forEach(h=>byT[h.t].push(h));
   const tot=H.reduce((a,h)=>a+h.n,0),r2t=H.reduce((a,h)=>a+h.r2,0);
-  $('hsub').innerHTML=`<b>${fmt(tot)}</b> broadband serviceable locations on Arizona Tribal land &middot; <b>${fmt(r2t)}</b> on the BEAD Round 2 list (Dec 7, 2026)`;
+  $('hsub').innerHTML=`<b>${fmt(tot)}</b> BSLs on ${CFG.state} Tribal land`+(CFG.r2?` &middot; <b>${fmt(r2t)}</b> on the BEAD Round 2 list (${CFG.r2})`:` &middot; ${CFG.r2note}`);
   // place labels
   const plL=L.layerGroup().addTo(map);
   let drawnOn=true;
@@ -148,7 +150,7 @@ function run(D){
   const tnL=L.layerGroup();TL.forEach((t,i)=>{const b=tb[t]||(byT[i].length?L.latLngBounds(byT[i].flatMap(h=>h.b)):null);if(b)tnL.addLayer(L.marker(b.getCenter(),{interactive:false,icon:L.divIcon({className:'tn',html:esc(t),iconSize:null})}))});
   let KEY=null,META=null;
   // filters
-  const FK=[['un','Unserved'],['uu','Underserved'],['sv','Served'],['fu','Funded'],['nf','Not funded'],['r2','Round 2']];
+  const FK=[['un','Unserved'],['uu','Underserved'],['sv','Served'],['fu','Funded'],['nf','Not funded'],['r2','Round 2']].filter(f=>CFG.r2||f[0]!='r2');
   const FS=new Set();let selT=null;
   const hm=(h,k)=>k=='un'?h.s[0]>0:k=='uu'?h.s[1]>0:k=='sv'?h.s[2]>0:k=='fu'?h.f>0:k=='nf'?h.f<h.n:h.r2>0;
   const visible=h=>(selT===null||h.t===selT)&&(!FS.size||[...FS].some(k=>hm(h,k)));
@@ -161,7 +163,7 @@ function run(D){
   let drawList=null;
   // hex layer
   let mode='st';
-  const legs={st:SC.map((c,i)=>`<span><i class="dot" style="background:${c}"></i>${['Mostly unserved','Mixed / underserved','Mostly served'][i]}</span>`).join('')+'<span><i class="dot" style="background:none;border:2px solid #C55A11"></i>Has Round 2 locations</span>',
+  const legs={st:SC.map((c,i)=>`<span><i class="dot" style="background:${c}"></i>${['Mostly unserved','Mixed / underserved','Mostly served'][i]}</span>`).join('')+(CFG.r2?'<span><i class="dot" style="background:none;border:2px solid #C55A11"></i>Has Round 2 locations</span>':''),
     r2:'<span><i class="dot" style="background:#fdd0a2"></i>1</span><span><i class="dot" style="background:#fd8d3c"></i>3 to 5</span><span><i class="dot" style="background:#d94801"></i>6 to 10</span><span><i class="dot" style="background:#7f2704"></i>11+ Round 2 locations</span>',
     fu:'<span><i class="dot" style="background:#6b8fd6"></i>Some funded</span><span><i class="dot" style="background:#1F3864"></i>All funded</span><span><i class="dot" style="background:#c9c3b6"></i>No funding</span>'};
   const r2c=n=>n>=11?'#7f2704':n>=6?'#d94801':n>=3?'#fd8d3c':n==2?'#fdae6b':'#fdd0a2';
@@ -207,8 +209,8 @@ function run(D){
     <div class="t">${fu.length?'Funded: '+fu.join('; '):'Not funded'}</div>${others.length?`<div class="t">Also: ${others.join('; ')}</div>`:''}</div>`}
   let curHex=null;
   function openHex(h,focusId){curHex=h;if(selT!==h.t){selT=h.t;hiTribe(h.t);restyle()}const t=TL[h.t];det.innerHTML=`<button class="back" type="button" id="bk">&larr; ${esc(t)}</button><h2>${h.l?'Hex '+esc(h.l)+', ':''}near ${esc(h.p)}</h2>
-    <div class="kp"><div><b>${fmt(h.n)}</b><span>BSLs</span></div><div><b style="color:${SC[0]}">${fmt(h.s[0])}</b><span>unserved</span></div><div><b class="r2b">${fmt(h.r2)}</b><span>Round 2</span></div></div>
-    <div class="row" style="margin-bottom:6px"><select class="sel" id="flt" aria-label="Filter locations"><option value="">All locations</option><option value="r2">Round 2 only</option><option value="0">Unserved</option><option value="1">Underserved</option><option value="2">Served</option></select></div>
+    <div class="kp"><div><b>${fmt(h.n)}</b><span>BSLs</span></div><div><b style="color:${SC[0]}">${fmt(h.s[0])}</b><span>unserved</span></div><div class="r2only"><b class="r2b">${fmt(h.r2)}</b><span>Round 2</span></div></div>
+    <div class="row" style="margin-bottom:6px"><select class="sel" id="flt" aria-label="Filter locations"><option value="">All locations</option><option value="r2" class="r2only">Round 2 only</option><option value="0">Unserved</option><option value="1">Underserved</option><option value="2">Served</option></select></div>
     <a class="btn ghost" style="display:inline-flex;align-items:center;margin:8px 0;text-decoration:none" href="https://broadbandmap.fcc.gov/location-summary/fixed?version=jun2026&zoom=16&vlon=${h.lo}&vlat=${h.la}&br=r&speed=100_20&tech=1_2_3_7" target="_blank" rel="noopener">Open on FCC map</a> <a class="hint" style="margin-left:8px" href="https://www.google.com/maps?q=${h.la},${h.lo}" target="_blank" rel="noopener">Google Maps</a><div class="hint">On the FCC map, a red ring dot has no 100/20.</div><div id="ll">Loading…</div>`;
     home.style.display='none';$('bk').onclick=()=>{drawList=null;showTribe(h.t,false,true)};
     loadT(h.t).then(()=>{const draw=drawList=()=>{if(!$('ll'))return;const f=$('flt').value;let a=(h.locs||[]).filter(locOK).sort((x,y)=>y[3]-x[3]||x[2]-y[2]);
@@ -223,12 +225,12 @@ function run(D){
     const zones={};a.filter(h=>h.r2&&h.z).forEach(h=>{(zones[h.z]=zones[h.z]||[]).push(h)});
     const zr=Object.entries(zones).map(([z,hs])=>[z,hs.reduce((s,h)=>s+h.r2,0),hs.slice().sort((p,q)=>q.r2-p.r2)[0].p,hs]).sort((p,q)=>q[1]-p[1]);
     det.innerHTML=`<button class="back" type="button" id="bk">&larr; All Tribes</button><h2>${esc(t)}</h2><div class="sub">${fmt(x.n)} BSLs &middot; ${a.length} hexes &middot; ${Math.round(x.s[2]/x.n*100)}% served</div>
-    <div class="kp"><button type="button" data-k="un"><b style="color:${SC[0]}">${fmt(x.s[0])}</b><span>unserved</span></button><button type="button" data-k="uu"><b style="color:${SC[1]}">${fmt(x.s[1])}</b><span>underserved</span></button><button type="button" data-k="sv"><b style="color:${SC[2]}">${fmt(x.s[2])}</b><span>served</span></button><button type="button" data-k="fu"><b>${fmt(x.f)}</b><span>funded</span></button><button type="button" data-k="nf"><b>${fmt(x.n-x.f)}</b><span>not funded</span></button><button type="button" data-k="r2"><b class="r2b">${fmt(x.r2)}</b><span>Round 2</span></button></div><div class="hint">Tap a box to filter the map.</div>
+    <div class="kp"><button type="button" data-k="un"><b style="color:${SC[0]}">${fmt(x.s[0])}</b><span>unserved</span></button><button type="button" data-k="uu"><b style="color:${SC[1]}">${fmt(x.s[1])}</b><span>underserved</span></button><button type="button" data-k="sv"><b style="color:${SC[2]}">${fmt(x.s[2])}</b><span>served</span></button><button type="button" data-k="fu"><b>${fmt(x.f)}</b><span>funded</span></button><button type="button" data-k="nf"><b>${fmt(x.n-x.f)}</b><span>not funded</span></button><button type="button" class="r2only" data-k="r2"><b class="r2b">${fmt(x.r2)}</b><span>Round 2</span></button></div><div class="hint">Tap a box to filter the map.</div>
     <div id="tprov" class="note">Loading…</div>
     ${zr.length?`<div class="lab">Round 2 areas</div><table><thead><tr><th>Area</th><th class="r">Round 2</th><th>Largest hex near</th></tr></thead><tbody>${zr.map(([z,c,p])=>`<tr class="go" data-z="${esc(z)}"><td>${esc(z)}</td><td class="r">${c}</td><td>${esc(p)}</td></tr>`).join('')}</tbody></table>`:''}
     `;
     home.style.display='none';selT=i;hiTribe(i);syncChips();restyle();
-    $('bk').onclick=()=>{det.innerHTML='';home.style.display='';selT=null;hiTribe(null);restyle();history.replaceState(null,'',location.pathname+location.search);map.flyToBounds(L.latLngBounds([31.3,-114.8],[37,-109]),{duration:.6})};
+    $('bk').onclick=()=>{det.innerHTML='';home.style.display='';selT=null;hiTribe(null);restyle();history.replaceState(null,'',location.pathname+location.search);map.flyToBounds(L.latLngBounds(CFG.bounds),{duration:.6})};
     det.querySelectorAll('tr.go').forEach(r=>r.onclick=()=>{const hs=zones[r.dataset.z];map.flyToBounds(L.latLngBounds(hs.flatMap(h=>h.b)),{maxZoom:14,padding:[40,40],duration:.6})});
     if(!nofly)map.flyToBounds(tb[t]||L.latLngBounds(a.flatMap(h=>h.b)),{padding:[20,20],duration:.6});
     if(push)location.hash=slug(t);
@@ -239,7 +241,7 @@ function run(D){
   }
   $('tl').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(b)showTribe(+b.dataset.i,true)});
   $('sf').addEventListener('submit',e=>{e.preventDefault();const v=$('q').value.trim();if(!v)return;msg.textContent='Searching…';
-    Promise.all(TL.map((_,i)=>loadT(i))).then(()=>{for(const i in LOC){const r=LOC[i].find(x=>x[0]==v);if(r){const h=HI[r[1]];msg.textContent=`${TL[h.t]}${h.l?', hex '+h.l:''}`;map.flyTo([h.la,h.lo],14,{duration:.6});openHex(h,v);return}}msg.textContent='Not found on Arizona Tribal land.'})});
+    Promise.all(TL.map((_,i)=>loadT(i))).then(()=>{for(const i in LOC){const r=LOC[i].find(x=>x[0]==v);if(r){const h=HI[r[1]];msg.textContent=`${TL[h.t]}${h.l?', hex '+h.l:''}`;map.flyTo([h.la,h.lo],14,{duration:.6});openHex(h,v);return}}msg.textContent=`Not found on ${CFG.state} Tribal land.`})});
   // Fabric drop-in
   const fabL=L.layerGroup().addTo(map);
   $('fab').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;msg.textContent='Reading Fabric file…';

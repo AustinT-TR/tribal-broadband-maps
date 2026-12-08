@@ -1,0 +1,25 @@
+import json
+T=open('/home/claude/tribal-broadband-maps/tools/tpl.html').read()
+S={'az':dict(ST='AZ',STATE='Arizona',CFG=dict(state='Arizona',center=[34.3,-111.7],zoom=7,bounds=[[31.3,-114.8],[37,-109]],r2='Dec 7, 2026',attr='FCC, ACA, Census TIGER'),
+  DATES='''<div class="lab">Round 2 key dates</div>
+    <div class="dates">
+      <div><b>Dec 11</b>ACA challenge portal demo webinar</div>
+      <div><b>Dec 18</b>Readiness acknowledgement due, 11:59 pm AZ</div>
+      <div><b>45 days</b>Challenge window: locations can only be removed</div>
+      <div><b>Apr 2027</b>Round 2 applications expected to open</div>
+    </div>''',SOURCES='FCC Broadband Map (Jun 2026), Funding Map (Nov 25), ACA Round 2 list (Dec 7), Census 2020.'),
+ 'nm':dict(ST='NM',STATE='New Mexico',CFG=dict(state='New Mexico',center=[34.6,-106.6],zoom=7,bounds=[[31.3,-109.1],[37,-103]],r2='',r2note='no Round 2 list published yet',attr='FCC, OBAE, Census TIGER'),
+  DATES='''<div class="lab">NM BEAD status</div>
+    <div class="dates">
+      <div><b>Jan 27</b>NTIA approved NM Final Proposal (31 awards, about $382M)</div>
+      <div><b>Jul 1</b>OBAE rescinded Resound Networks awards</div>
+      <div><b>Oct 14</b>First NM BEAD grant agreement signed (Kit Carson)</div>
+      <div><b>$293M</b>Remaining BEAD funds, pending NTIA guidance. No Round 2 list yet.</div>
+    </div>''',SOURCES='FCC Broadband Map (Jun 2026), Funding Map (Nov 25), OBAE Final Proposal files, Census 2020.')}
+for k,v in S.items():
+    sw=''.join(f'<a href="../{x}/"{" aria-current=\"page\"" if x==k else ""}>{S[x]["STATE"]}</a>' for x in S)
+    h=T.replace('%%CFG%%',json.dumps(v['CFG'])).replace('%%SWITCH%%',sw)
+    for p in ['ST','STATE','DATES','SOURCES']: h=h.replace('%%'+p+'%%',v[p])
+    assert '%%' not in h
+    open(f'/home/claude/tribal-broadband-maps/{k}/index.html','w').write(h)
+print('ok')
