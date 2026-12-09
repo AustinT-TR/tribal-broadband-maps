@@ -8,6 +8,14 @@ S={'az':dict(ST='AZ',STATE='Arizona',CFG=dict(state='Arizona',center=[34.3,-111.
       <div><b>45 days</b>Challenge window: locations can only be removed</div>
       <div><b>Apr 2027</b>Round 2 applications expected to open</div>
     </div>''',SOURCES='FCC Broadband Map (Jun 2026), Funding Map (Nov 25), ACA Round 2 list (Dec 7), Census 2020.'),
+ 'mn':dict(ST='MN',STATE='Minnesota',CFG=dict(state='Minnesota',center=[46.7,-94.3],zoom=6.5,bounds=[[43.4,-97.3],[49.4,-89.5]],r2='',r2note='Round 2 list expected Dec 14',attr='FCC, MN DEED, Census TIGER'),
+  DATES='''<div class="lab">Round 2 key dates (MN)</div>
+    <div class="dates">
+      <div><b>Dec 14</b>Location list and challenge instructions publish; OBD webinar 10 am CT</div>
+      <div><b>Jan 28</b>45 day challenge window closes</div>
+      <div><b>Mar 1</b>Challenge adjudication ends</div>
+      <div><b>90 days</b>Round 2 application window, after NTIA sets funding</div>
+    </div>''',SOURCES='FCC Broadband Map (Jun 2026), Funding Map (Nov 25), MN DEED Supplemental BEAD timeline, Census 2020.'),
  'nm':dict(ST='NM',STATE='New Mexico',CFG=dict(state='New Mexico',center=[34.6,-106.6],zoom=7,bounds=[[31.3,-109.1],[37,-103]],r2='',r2note='no Round 2 list published yet',attr='FCC, OBAE, Census TIGER'),
   DATES='''<div class="lab">NM BEAD status</div>
     <div class="dates">
