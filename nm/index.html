@@ -260,8 +260,9 @@ const BL={},bpend={};const bldL=L.layerGroup().addTo(map);
     return JSON.parse(await new Response(new Blob([pt]).stream().pipeThrough(new DecompressionStream('gzip'))).text())}
   const getBin=(f,id)=>{const el=document.getElementById(id);if(el)return Promise.resolve(b64(el.textContent.trim()));return fetch(f).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(a=>new Uint8Array(a))};
   $('uf').addEventListener('submit',async e=>{e.preventDefault();const um=$('um');um.textContent='Checking…';
-    try{KEY=await derive($('pw').value);const chk=await dec(b64(META.check));if(chk!=='ok')throw 0;$('uf').style.display='none';um.innerHTML='<b style="color:#2e8b57">Unlocked.</b> Pick a Tribe and zoom in.<div class="key"><span><i style="background:#2e8b57"></i>Served</span><span><i style="background:#e0a526"></i>Underserved</span><span><i style="background:#c0392b"></i>Unserved</span><span><i style="border:2px dashed #C55A11;width:7px;height:7px"></i>Round 2 guess</span></div>';drawB()}
-    catch(_){KEY=null;um.innerHTML='<b style="color:#c0392b">That passphrase didn\'t work.</b>'}});
+    try{KEY=await derive($('pw').value);const chk=await dec(b64(META.check));if(chk!=='ok')throw 0;try{localStorage.setItem('tbm_pw',$('pw').value.trim().toLowerCase())}catch(_){}$('pw').value='';$('uf').style.display='none';um.innerHTML='<b style="color:#2e8b57">Unlocked.</b> Pick a Tribe and zoom in. <a href="#" id="lock" style="font-size:12px">Lock</a><div class="key"><span><i style="background:#2e8b57"></i>Served</span><span><i style="background:#e0a526"></i>Underserved</span><span><i style="background:#c0392b"></i>Unserved</span><span><i style="border:2px dashed #C55A11;width:7px;height:7px"></i>Round 2 guess</span></div>';$('lock').onclick=ev=>{ev.preventDefault();try{localStorage.removeItem('tbm_pw')}catch(_){}location.reload()};drawB()}
+    catch(_){KEY=null;try{localStorage.removeItem('tbm_pw')}catch(_){}um.innerHTML='<b style="color:#c0392b">That passphrase didn\'t work.</b>'}});
+  try{const sp=localStorage.getItem('tbm_pw');if(sp){$('pw').value=sp;$('uf').requestSubmit()}}catch(_){}
   const REPO='AustinT-TR/tribal-broadband-maps';let CONF={};// key t|b -> id
   const confKey=(t,b)=>t+'|'+b;
   function lsGet(){try{return JSON.parse(localStorage.getItem('tbm_conf')||'{}')}catch(_){return{}}}
