@@ -23,7 +23,14 @@ S={'az':dict(ST='AZ',STATE='Arizona',CFG=dict(state='Arizona',center=[34.3,-111.
       <div><b>Jul 1</b>OBAE rescinded Resound Networks awards</div>
       <div><b>Oct 14</b>First NM BEAD grant agreement signed (Kit Carson)</div>
       <div><b>$293M</b>Remaining BEAD funds, pending NTIA guidance. No Round 2 list yet.</div>
-    </div>''',SOURCES='FCC Broadband Map (Jun 2026), Funding Map (Nov 25), OBAE Final Proposal files, Census 2020.')}
+    </div>''',SOURCES='FCC Broadband Map (Jun 2026), Funding Map (Nov 25), OBAE Final Proposal files, Census 2020.'),
+ 'wa':dict(ST='WA',STATE='Washington',CFG=dict(state='Washington',center=[47.4,-120.6],zoom=7,bounds=[[45.5,-124.8],[49.1,-116.9]],r2='WSBO, Nov 20, 2026',attr='FCC, WSBO, Census TIGER'),
+  DATES='''<div class="lab">Round 2 key dates (WA)</div>
+    <div class="dates">
+      <div><b>Nov 20</b>WSBO published the list and opened challenges</div>
+      <div><b>Jan 4</b>Challenge deadline, 5 pm PST. Tribal governments can challenge.</div>
+      <div><b>Next</b>WSBO adjudicates, NTIA sets funding, then a 90 day Round 2 application window</div>
+    </div>''',SOURCES='FCC Broadband Map (Jun 2026), Funding Map (Nov 25), WSBO Supplemental BSL list (Nov 20), Census 2020.')}
 for k,v in S.items():
     sw=''.join(f'<a href="../{x}/"{" aria-current=\"page\"" if x==k else ""}>{S[x]["STATE"]}</a>' for x in S)
     h=T.replace('%%CFG%%',json.dumps(v['CFG'])).replace('%%SWITCH%%',sw)
