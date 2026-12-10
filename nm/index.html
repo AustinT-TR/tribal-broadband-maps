@@ -30,7 +30,7 @@ h1{margin:0;font-size:clamp(20px,2.3vw,27px);line-height:1.1;font-weight:800;col
 .sub{color:var(--mute);font-size:14px}.sub b{color:var(--org)}.stsw{display:flex;gap:4px;margin-left:auto}.stsw a{font-size:13px;font-weight:600;padding:3px 10px;border:1.5px solid var(--line);border-radius:14px;color:var(--navy);text-decoration:none}.stsw a[aria-current]{background:var(--navy);color:#fff;border-color:var(--navy)}.nor2 .r2only{display:none!important}
 </style>
 <header>
-  <h1>Broadband on New Mexico Tribal land</h1><nav class="stsw" aria-label="State"><a href="../az/">Arizona</a><a href="../mn/">Minnesota</a><a href="../nm/" aria-current="page">New Mexico</a><a href="../wa/">Washington</a></nav>
+  <h1>Broadband on New Mexico Tribal land</h1><nav class="stsw" aria-label="State"><a href="../ak/">Alaska</a><a href="../az/">Arizona</a><a href="../mn/">Minnesota</a><a href="../nm/" aria-current="page">New Mexico</a><a href="../wa/">Washington</a></nav>
   <div class="sub" id="hsub">Loading locations…</div>
 </header>
 <style>
@@ -187,7 +187,7 @@ function run(D){
   function restyle(){H.forEach(h=>h.layer.setStyle(styleOf(h)));$('leg').innerHTML=FS.size&&mode=='st'?`<span>Hexes shaded by how many BSLs match your filter (darker = more). Hover a hex for its full breakdown.</span>`:legs[mode]+'<span>Hover a hex for its breakdown.</span>';labels()}
   $('mode').addEventListener('change',e=>{mode=e.target.value;restyle()});
   function labels(){const z=map.getZoom();H.forEach(h=>{if(h.layer.getTooltip()){z>=11&&mode!='fu'&&visible(h)?h.layer.openTooltip():h.layer.closeTooltip()}});
-    if(z<9){if(!map.hasLayer(tnL))tnL.addTo(map)}else map.removeLayer(tnL);drawPlaces()}
+    if(z<9&&z>=(CFG.tnMin||0)){if(!map.hasLayer(tnL))tnL.addTo(map)}else map.removeLayer(tnL);drawPlaces()}
   map.on('zoomend moveend',labels);
   // tribe list
   const ts=TL.map((t,i)=>{const a=byT[i];return{t,i,n:a.reduce((x,h)=>x+h.n,0),s:[0,1,2].map(k=>a.reduce((x,h)=>x+h.s[k],0)),f:a.reduce((x,h)=>x+h.f,0),r2:a.reduce((x,h)=>x+h.r2,0)}}).sort((a,b)=>b.n-a.n);

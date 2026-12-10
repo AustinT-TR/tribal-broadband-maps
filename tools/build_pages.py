@@ -1,6 +1,13 @@
 import json
 T=open('/home/claude/tribal-broadband-maps/tools/tpl.html').read()
-S={'az':dict(ST='AZ',STATE='Arizona',CFG=dict(state='Arizona',center=[34.3,-111.7],zoom=7,bounds=[[31.3,-114.8],[37,-109]],r2='Dec 7, 2026',attr='FCC, ACA, Census TIGER'),
+S={'ak':dict(ST='AK',STATE='Alaska',CFG=dict(state='Alaska',center=[62.5,-152],zoom=4.5,bounds=[[51,-179],[71.5,-130]],r2='ABO, Dec 8, 2026',attr='FCC, ABO, Census TIGER',tnMin=6.5),
+  DATES='''<div class="lab">Round 2 key dates (AK)</div>
+    <div class="dates">
+      <div><b>Dec 8</b>ABO published 7,038 locations and opened challenges</div>
+      <div><b>Jan 22</b>Challenge deadline (45 days). Tribal governments can challenge.</div>
+      <div><b>Next</b>ABO adjudicates, NTIA sets funding, then a 90 day Round 2 application window</div>
+    </div>''',SOURCES='FCC Broadband Map (Jun 2026), Funding Map (Nov 25), ABO Supplemental list (Dec 8), Census 2020. Alaska areas are Census Alaska Native Village Statistical Areas plus the Annette Island Reserve (Metlakatla); ANVSAs are statistical, not trust land, and some include large non-Native towns (Knik covers Wasilla).'),
+ 'az':dict(ST='AZ',STATE='Arizona',CFG=dict(state='Arizona',center=[34.3,-111.7],zoom=7,bounds=[[31.3,-114.8],[37,-109]],r2='Dec 7, 2026',attr='FCC, ACA, Census TIGER'),
   DATES='''<div class="lab">Round 2 key dates</div>
     <div class="dates">
       <div><b>Dec 11</b>ACA challenge portal demo webinar</div>

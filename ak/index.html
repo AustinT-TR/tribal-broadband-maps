@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AK Tribal Broadband Map</title>
+<script>window.CFG={"state": "Alaska", "center": [62.5, -152], "zoom": 4.5, "bounds": [[51, -179], [71.5, -130]], "r2": "ABO, Dec 8, 2026", "attr": "FCC, ABO, Census TIGER", "tnMin": 6.5}</script>
+<meta name="claude:search" content="Interactive map of every broadband serviceable location on Alaska Tribal lands, shaded by service status, with BEAD Round 2 locations outlined where published. Pick a Tribe for its totals, click a hexagon to list each location with its providers, speeds and funding, or search a location ID. Looks like a survey field map with a data margin.">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: field briefing, plain and exact, for a Tribal broadband conversation
+   IDEA: a survey field sheet: the map is the document, the margin carries the tallies and the location log
+   PICTURE: every BSL hex on Tribal land shaded red to green by service, Round 2 hexes ringed in orange
+   COLOUR and TYPE: parchment ground, navy ink, status red/amber/green, burnt orange accent; Public Sans
+   LAYOUT: margin panel left, map right; map then panel under 820px */
+:root,:root[data-theme=dark]{color-scheme:light;--bg:#f6f3ec;--panel:#fffdf8;--ink:#1b2230;--mute:#5d6470;--line:#ddd6c8;--navy:#1F3864;--org:#C55A11;--land:#e6eaf3;--road:#b9a993;--un:#c0392b;--uu:#e0a526;--sv:#2e8b57}
+
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Public Sans",system-ui,sans-serif;height:100vh;display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+button,input,select{font:inherit;color:inherit}
+</style>
+</head>
+<body>
+<style>
+header{padding:12px max(2vw,14px) 10px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:4px 22px;align-items:baseline}
+h1{margin:0;font-size:clamp(20px,2.3vw,27px);line-height:1.1;font-weight:800;color:var(--navy);text-wrap:balance}
+.sub{color:var(--mute);font-size:14px}.sub b{color:var(--org)}.stsw{display:flex;gap:4px;margin-left:auto}.stsw a{font-size:13px;font-weight:600;padding:3px 10px;border:1.5px solid var(--line);border-radius:14px;color:var(--navy);text-decoration:none}.stsw a[aria-current]{background:var(--navy);color:#fff;border-color:var(--navy)}.nor2 .r2only{display:none!important}
+</style>
+<header>
+  <h1>Broadband on Alaska Tribal land</h1><nav class="stsw" aria-label="State"><a href="../ak/" aria-current="page">Alaska</a><a href="../az/">Arizona</a><a href="../mn/">Minnesota</a><a href="../nm/">New Mexico</a><a href="../wa/">Washington</a></nav>
+  <div class="sub" id="hsub">Loading locations…</div>
+</header>
+<style>
+.wrap{display:grid;grid-template-columns:380px minmax(0,1fr);min-height:0}
+aside{background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding:12px 16px 28px}
+#map{background:var(--bg);min-height:0}
+.lab{font-size:13px;font-weight:600;color:var(--mute);margin:14px 0 6px}
+.row{display:flex;gap:6px}.row input{flex:1;height:42px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-size:16px}
+.btn{height:42px;padding:0 12px;border:1px solid var(--navy);background:var(--navy);color:var(--panel);border-radius:6px;font-weight:600;cursor:pointer}
+.btn.ghost{background:none;color:var(--navy)}
+select.sel{height:40px;padding:0 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);width:100%}
+#msg{font-size:13px;color:var(--org);min-height:18px;margin-top:4px}
+.tl{list-style:none;margin:0;padding:0}
+.tl button{width:100%;display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;min-height:44px;padding:6px 8px;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;cursor:pointer;border-radius:4px}
+.tl button:hover{background:var(--land)}
+.tl .n{font-weight:700;font-variant-numeric:tabular-nums;font-size:13px;color:var(--mute)}
+.sb{grid-column:1/-1;display:flex;height:6px;border-radius:3px;overflow:hidden;background:var(--line)}.sb i{display:block;height:100%}
+.r2b{color:var(--org);font-weight:800}
+h2{font-size:20px;line-height:1.15;margin:4px 0 4px;color:var(--navy)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}.chip{min-height:36px;padding:4px 12px;border:1.5px solid var(--line);border-radius:18px;background:var(--panel);cursor:pointer;font-size:13.5px;font-weight:600}.chip[aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:var(--panel)}
+.kp button{all:unset;cursor:pointer;display:block;background:var(--bg);border:1.5px solid var(--line);border-radius:6px;padding:7px 8px}.kp button:focus-visible{outline:2px solid var(--navy)}.kp button[aria-pressed=true]{border-color:var(--navy);box-shadow:inset 0 0 0 1.5px var(--navy);background:var(--land)}.kp button b{display:block;font-size:19px;line-height:1.1;font-variant-numeric:tabular-nums}.kp button span{font-size:12px;color:var(--mute)}.hint{font-size:12px;color:var(--mute)}
+.kp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}.kp div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 8px}.kp b{display:block;font-size:19px;line-height:1.1;font-variant-numeric:tabular-nums}.kp span{font-size:12px;color:var(--mute)}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{color:var(--mute);font-weight:600}
+td.r,th.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}tr.go{cursor:pointer}tr.go:hover{background:var(--land)}
+.back{border:0;background:none;color:var(--navy);font-weight:600;cursor:pointer;padding:6px 0;min-height:36px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:1px}
+.loc{border-bottom:1px solid var(--line);padding:8px 0;font-size:13px}.loc .id{font:600 13px ui-monospace,Menlo,monospace}.loc .t{color:var(--mute);font-size:12px}
+.tag{display:inline-block;font-size:11px;font-weight:700;padding:1px 6px;border-radius:9px;margin-left:4px;vertical-align:1px}.tag.r2{background:#C55A11;color:#fff}.tag.rb{background:var(--land);color:var(--navy)}
+.leg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12.5px;color:var(--mute)}
+.dates{font-size:13px}.dates div{display:grid;grid-template-columns:70px 1fr;gap:8px;padding:4px 0;border-bottom:1px solid var(--line)}.dates b{color:var(--org);white-space:nowrap}
+.note{font-size:12.5px;color:var(--mute);margin-top:8px}details.ab{margin-top:14px;font-size:12.5px;color:var(--mute)}details.ab summary{cursor:pointer;font-weight:600;color:var(--navy)}details.ab ul{margin:6px 0 0;padding-left:16px}details.ab li{margin:3px 0}.key{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px;color:var(--mute);margin-top:6px}.key i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}.guess{border:2px dashed #C55A11;border-radius:6px;padding:6px 8px;margin:8px 0;background:#fff8f2;font-size:13px}details.more summary{cursor:pointer;font-size:12px;color:var(--navy);margin:4px 0}
+@media(max-width:820px){body{height:auto;overflow:auto}.wrap{grid-template-columns:1fr}#map{height:60vh;order:-1}aside{border-right:0;border-top:1px solid var(--line)}}
+.leaflet-container{font:inherit;background:var(--bg)}.hov .leaflet-popup-content{margin:8px 10px;font-size:12.5px;line-height:1.45}.hov .leaflet-popup-tip-container{display:none}
+.hxl{background:none;border:0;box-shadow:none;font-weight:800;font-size:11px;color:#3a1500;text-shadow:0 0 3px #fff,0 0 3px #fff;padding:0}.hxl::before{display:none}
+.pl{font-size:11.5px;color:var(--mute);white-space:nowrap;text-shadow:0 0 3px var(--bg),0 0 3px var(--bg);pointer-events:none}.pl.big{font-size:13px;font-weight:600;color:var(--ink)}
+.tn{font-size:12px;font-weight:800;color:var(--navy);white-space:nowrap;text-shadow:0 0 3px var(--bg),0 0 4px var(--bg);pointer-events:none}
+</style>
+<div class="wrap">
+  <aside>
+    <div class="lab">Find a location ID</div>
+    <form class="row" id="sf"><input id="q" inputmode="numeric" placeholder="e.g. 1284897793" aria-label="Location ID"><button class="btn">Find</button></form>
+    <div id="msg" role="status"></div>
+    <div id="det"></div>
+    <div id="home">
+      <div class="lab">Shade hexes by</div>
+      <select class="sel" id="mode" aria-label="Map shading"><option value="st">Service status, all BSLs</option><option value="r2" class="r2only">BOTB Round 2 locations only</option><option value="fu">Funding: share with an enforceable commitment</option></select>
+      <div class="leg" id="leg" style="margin-top:6px"></div>
+      <div class="lab">Show only hexes with</div><div class="chips" id="chips"></div>
+      <div class="lab">Tribes (BSLs on Alaska land)</div>
+      <ul class="tl" id="tl"></ul>
+    </div>
+    <div class="lab">Basemap</div>
+    <select class="sel" id="bm" aria-label="Basemap"><option value="">Drawn (roads, towns)</option><option value="topo">Esri topographic</option><option value="sat">Esri satellite</option></select>
+    <div class="note" id="bmn" hidden></div>
+    <div class="lab">Building estimates (TR internal)</div>
+    <form class="row" id="uf"><input id="pw" type="password" autocomplete="off" placeholder="Passphrase" aria-label="Passphrase"><button class="btn">Unlock</button></form>
+    <div class="note" id="um">Building level estimates for TR use only.</div>
+    <div class="lab">Exact points (Fabric licensees only)</div>
+    <label class="btn ghost" style="display:inline-flex;align-items:center;cursor:pointer">Load Fabric CSV<input type="file" id="fab" accept=".csv,text/csv" hidden></label>
+    <div class="note">Plots exact points from a licensed Fabric file. Stays in your browser.</div>
+    <div class="lab">Round 2 key dates (AK)</div>
+    <div class="dates">
+      <div><b>Dec 8</b>ABO published 7,038 locations and opened challenges</div>
+      <div><b>Jan 22</b>Challenge deadline (45 days). Tribal governments can challenge.</div>
+      <div><b>Next</b>ABO adjudicates, NTIA sets funding, then a 90 day Round 2 application window</div>
+    </div>
+    <details class="ab"><summary>About this data</summary><ul>
+      <li><b>Status</b> counts reliable tech only (copper, cable, fiber, licensed FW). Served 100/20, underserved 25/3, unserved below that.</li>
+      <li><b>Hex</b> = FCC H3 cell, about 0.7 sq km.</li>
+      <li><b>Sources:</b> FCC Broadband Map (Jun 2026), Funding Map (Nov 25), ABO Supplemental list (Dec 8), Census 2020. Alaska areas are Census Alaska Native Village Statistical Areas plus the Annette Island Reserve (Metlakatla); ANVSAs are statistical, not trust land, and some include large non-Native towns (Knik covers Wasilla).</li>
+      <li><b>Buildings</b> are estimates from open footprints, about 87% accurate in testing.</li></ul></details>
+  </aside>
+  <div id="map" aria-label="Map"></div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const slug=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const fmt=n=>n.toLocaleString('en-US');
+const SC=['#c0392b','#e0a526','#2e8b57'],SN=['Unserved','Underserved','Served'];
+const $=id=>document.getElementById(id);
+const msg=$('msg');
+if(!CFG.r2)document.body.classList.add('nor2');
+const map=L.map('map',{zoomSnap:.5,preferCanvas:true}).setView(CFG.center,CFG.zoom);window._map=map;
+const tiles={topo:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:17,attribution:'Esri'}),sat:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:18,attribution:'Esri'})};
+let curT=null;$('bm').addEventListener('change',e=>{if(curT)map.removeLayer(curT);curT=tiles[e.target.value]||null;if(curT)curT.addTo(map).bringToBack()});
+map.attributionControl.setPrefix(CFG.attr);
+const inline=id=>{const el=document.getElementById(id);return el?JSON.parse(el.textContent):null};
+const getJSON=(f,id)=>{const x=inline(id);return x?Promise.resolve(x):fetch(f).then(r=>{if(!r.ok)throw 0;return r.json()})};
+if(inline('core'))$('bmn').textContent='Topo and satellite basemaps load from Esri when online.';
+getJSON('core.json','core').then(run).catch(()=>{msg.textContent='Map data did not load.'});
+function run(D){
+  const css=getComputedStyle(document.documentElement),C=v=>css.getPropertyValue(v).trim();
+  L.geoJSON(D.counties,{style:{color:C('--line')||'#ccc',weight:1,fill:false},interactive:false}).addTo(map);
+  const rdL=L.geoJSON(D.roads,{style:f=>({color:C('--road')||'#b9a993',weight:f.properties.RTTYP=='I'?2.2:1.2,opacity:.9}),interactive:false}).addTo(map);
+  const trL=L.geoJSON(D.tribes,{style:{color:'#1F3864',weight:1.6,fillColor:'#1F3864',fillOpacity:.06},interactive:false}).addTo(map);
+  const halo=L.geoJSON(D.tribes,{style:{color:'#ffffff',weight:0,opacity:0,fill:false},interactive:false}).addTo(map);
+  function hiTribe(t){const on=t!==null;trL.eachLayer(l=>{const m=on&&l.feature.properties.tribe===TL[t];l.setStyle(m?{color:'#1F3864',weight:3.5,opacity:1,fillColor:'#1F3864',fillOpacity:.1}:{color:'#1F3864',weight:on?.8:1.6,opacity:on?.35:1,fillOpacity:on?.02:.06})});halo.eachLayer(l=>{const m=on&&l.feature.properties.tribe===TL[t];l.setStyle(m?{color:'#ffd27a',weight:9,opacity:.55}:{weight:0,opacity:0})});trL.bringToFront()}
+  const tb={};trL.eachLayer(l=>{const t=l.feature.properties.tribe,b=l.getBounds();tb[t]=tb[t]?tb[t].extend(b):L.latLngBounds(b.getSouthWest(),b.getNorthEast())});
+  // name in core list may differ (Quechan) - map by list
+  const TL=D.tribesList;
+  const H=D.hexes.map(a=>({i:a[0],t:a[1],n:a[2],s:[a[3],a[4],a[5]],f:a[6],r2:a[7],la:a[8],lo:a[9],p:a[10],z:a[11],l:a[12],b:a[13]}));
+  const HI={};H.forEach(h=>HI[h.i]=h);
+  const byT=TL.map(()=>[]);H.forEach(h=>byT[h.t].push(h));
+  const tot=H.reduce((a,h)=>a+h.n,0),r2t=H.reduce((a,h)=>a+h.r2,0);
+  $('hsub').innerHTML=`<b>${fmt(tot)}</b> BSLs on ${CFG.state} Tribal land`+(CFG.r2?` &middot; <b>${fmt(r2t)}</b> on the BEAD Round 2 list (${CFG.r2})`:` &middot; ${CFG.r2note}`);
+  // place labels
+  const plL=L.layerGroup().addTo(map);
+  let drawnOn=true;
+  function syncBase(){drawnOn=!$('bm').value;if(drawnOn){rdL.addTo(map);plL.addTo(map)}else{map.removeLayer(rdL);map.removeLayer(plL)}}
+  $('bm').addEventListener('change',syncBase);
+  if(/github\.io$/.test(location.hostname)){$('bm').value='topo';$('bm').dispatchEvent(new Event('change'));0}
+  function drawPlaces(){plL.clearLayers();const z=map.getZoom(),b=map.getBounds().pad(.1);const min=z>=11?0:z>=10?2e6:z>=9?8e6:z>=8?3e7:1.5e8;
+    D.places.forEach(p=>{if(p[3]<min||!b.contains([p[1],p[2]]))return;plL.addLayer(L.marker([p[1],p[2]],{interactive:false,icon:L.divIcon({className:'pl'+(p[3]>1e8?' big':''),html:esc(p[0]),iconSize:null})}))})}
+  const tnL=L.layerGroup();TL.forEach((t,i)=>{const b=tb[t]||(byT[i].length?L.latLngBounds(byT[i].flatMap(h=>h.b)):null);if(b)tnL.addLayer(L.marker(b.getCenter(),{interactive:false,icon:L.divIcon({className:'tn',html:esc(t),iconSize:null})}))});
+  let KEY=null,META=null;
+  // filters
+  const FK=[['un','Unserved'],['uu','Underserved'],['sv','Served'],['fu','Funded'],['nf','Not funded'],['r2','Round 2']].filter(f=>CFG.r2||f[0]!='r2');
+  const FS=new Set();let selT=null;
+  const hm=(h,k)=>k=='un'?h.s[0]>0:k=='uu'?h.s[1]>0:k=='sv'?h.s[2]>0:k=='fu'?h.f>0:k=='nf'?h.f<h.n:h.r2>0;
+  const visible=h=>(selT===null||h.t===selT)&&(!FS.size||[...FS].some(k=>hm(h,k)));
+  const lm=(r,k)=>k=='un'?r[2]==0:k=='uu'?r[2]==1:k=='sv'?r[2]==2:k=='fu'?r[6].length>0:k=='nf'?!r[6].length:r[3]==1;
+  const locOK=r=>!FS.size||[...FS].some(k=>lm(r,k));
+  function syncChips(){$('chips').innerHTML=FK.map(([k,n])=>`<button type="button" class="chip" data-k="${k}" aria-pressed="${FS.has(k)}">${n}</button>`).join('');document.querySelectorAll('.kp button[data-k]').forEach(b=>b.setAttribute('aria-pressed',FS.has(b.dataset.k)))}
+  function toggleF(k){FS.has(k)?FS.delete(k):FS.add(k);syncChips();restyle();if(curHex&&!home.style.display)0;if(curHex&&$('ll'))drawList&&drawList()}
+  $('chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(b)toggleF(b.dataset.k)});
+  document.addEventListener('click',e=>{const b=e.target.closest('.kp button[data-k]');if(b)toggleF(b.dataset.k)});
+  let drawList=null;
+  // hex layer
+  let mode='st';
+  const legs={st:SC.map((c,i)=>`<span><i class="dot" style="background:${c}"></i>${['Mostly unserved','Mixed / underserved','Mostly served'][i]}</span>`).join('')+(CFG.r2?'<span><i class="dot" style="background:none;border:2px solid #C55A11"></i>Has Round 2 locations</span>':''),
+    r2:'<span><i class="dot" style="background:#fdd0a2"></i>1</span><span><i class="dot" style="background:#fd8d3c"></i>3 to 5</span><span><i class="dot" style="background:#d94801"></i>6 to 10</span><span><i class="dot" style="background:#7f2704"></i>11+ Round 2 locations</span>',
+    fu:'<span><i class="dot" style="background:#6b8fd6"></i>Some funded</span><span><i class="dot" style="background:#1F3864"></i>All funded</span><span><i class="dot" style="background:#c9c3b6"></i>No funding</span>'};
+  const r2c=n=>n>=11?'#7f2704':n>=6?'#d94801':n>=3?'#fd8d3c':n==2?'#fdae6b':'#fdd0a2';
+  const FC={un:'#c0392b',uu:'#e0a526',sv:'#2e8b57',fu:'#1F3864',nf:'#7a6a55',r2:'#C55A11'};
+  const cnt=(h,k)=>k=='un'?h.s[0]:k=='uu'?h.s[1]:k=='sv'?h.s[2]:k=='fu'?h.f:k=='nf'?h.n-h.f:h.r2;
+  const mcount=h=>{if(!FS.size)return h.n;if(h.locs){return h.locs.filter(locOK).length}return Math.min(h.n,[...FS].reduce((a,k)=>a+cnt(h,k),0))};
+  const mix=(c,t)=>{const a=parseInt(c.slice(1),16),r=a>>16,g=a>>8&255,b=a&255;const m=x=>Math.round(255+(x-255)*t);return `rgb(${m(r)},${m(g)},${m(b)})`};
+  function styleOf(h){
+    if(!visible(h))return{stroke:false,fill:false};
+    if(FS.size&&mode=='st'){const m=mcount(h),c=FS.size==1?FC[[...FS][0]]:'#1F3864';const t=m>=20?1:m>=10?.8:m>=5?.6:m>=2?.45:.3;return{stroke:true,fill:true,color:h.r2&&FS.has('r2')?'#C55A11':'#fff',weight:.6,fillColor:mix(c,t),fillOpacity:.92}}
+    if(mode=='r2'){if(!h.r2)return{stroke:false,fill:false};return{stroke:true,fill:true,color:'#7F2704',weight:1,fillColor:r2c(h.r2),fillOpacity:.85}}
+    if(mode=='fu'){const s=h.f/h.n;return{stroke:true,fill:true,color:'#fff',weight:.4,fillColor:s==0?'#c9c3b6':s>=.999?'#1F3864':'#6b8fd6',fillOpacity:.8}}
+    const sv=h.s[2]/h.n,un=h.s[0]/h.n;const c=sv>=.75?SC[2]:un>=.5?SC[0]:SC[1];
+    if(KEY&&selT!==null&&map.getZoom()>=13){const sv=h.s[2]/h.n,un=h.s[0]/h.n;return{stroke:true,fill:true,color:h.r2?'#C55A11':'#8a8f99',weight:h.r2?2:.8,fillColor:sv>=.75?SC[2]:un>=.5?SC[0]:SC[1],fillOpacity:.1}}
+    return{stroke:true,fill:true,color:h.r2?'#C55A11':'#fff',weight:h.r2?2.2:.4,fillColor:c,fillOpacity:.72};
+  }
+  const hexL=L.layerGroup().addTo(map);
+  const brk=h=>`<b>${fmt(h.n)} BSL${h.n>1?'s':''}</b>${h.l?' &middot; hex '+esc(h.l):''}<br><span style="color:#c0392b">${h.s[0]} unserved</span> &middot; <span style="color:#b07c00">${h.s[1]} underserved</span> &middot; <span style="color:#2e8b57">${h.s[2]} served</span><br>${h.f} funded${h.r2?` &middot; <b style="color:#C55A11">${h.r2} Round 2</b>`:''}${FS.size?`<br><i>${mcount(h)} match your filters</i>`:''}`;
+  H.forEach(h=>{h.layer=L.polygon(h.b,styleOf(h)).addTo(hexL);h.layer.on('mouseover',e=>{if(visible(h))h.layer.bindPopup(brk(h),{closeButton:false,autoPan:false,className:'hov'}).openPopup(e.latlng)});h.layer.on('mouseout',()=>{h.layer.closePopup();h.layer.unbindPopup()});h.layer.on('click',()=>{if(!visible(h))return;openHex(h);if(KEY&&map.getZoom()<15)map.flyToBounds(L.latLngBounds(h.b),{maxZoom:17,padding:[30,30],duration:.6})});
+    if(h.r2&&h.l)h.layer.bindTooltip(`${esc(h.l)} &middot; ${h.r2}`,{permanent:true,direction:'center',className:'hxl',opacity:1})});
+  function restyle(){H.forEach(h=>h.layer.setStyle(styleOf(h)));$('leg').innerHTML=FS.size&&mode=='st'?`<span>Hexes shaded by how many BSLs match your filter (darker = more). Hover a hex for its full breakdown.</span>`:legs[mode]+'<span>Hover a hex for its breakdown.</span>';labels()}
+  $('mode').addEventListener('change',e=>{mode=e.target.value;restyle()});
+  function labels(){const z=map.getZoom();H.forEach(h=>{if(h.layer.getTooltip()){z>=11&&mode!='fu'&&visible(h)?h.layer.openTooltip():h.layer.closeTooltip()}});
+    if(z<9&&z>=(CFG.tnMin||0)){if(!map.hasLayer(tnL))tnL.addTo(map)}else map.removeLayer(tnL);drawPlaces()}
+  map.on('zoomend moveend',labels);
+  // tribe list
+  const ts=TL.map((t,i)=>{const a=byT[i];return{t,i,n:a.reduce((x,h)=>x+h.n,0),s:[0,1,2].map(k=>a.reduce((x,h)=>x+h.s[k],0)),f:a.reduce((x,h)=>x+h.f,0),r2:a.reduce((x,h)=>x+h.r2,0)}}).sort((a,b)=>b.n-a.n);
+  const bar=s=>{const n=s[0]+s[1]+s[2]||1;return `<span class="sb">${s.map((v,k)=>`<i style="width:${v/n*100}%;background:${SC[k]}"></i>`).join('')}</span>`};
+  $('tl').innerHTML=ts.map(x=>`<li><button type="button" data-i="${x.i}"><span>${esc(x.t)}</span><span class="n">${fmt(x.n)}${x.r2?` &middot; <span class="r2b">${x.r2} R2</span>`:''}</span>${bar(x.s)}</button></li>`).join('');
+  // location data, lazy per tribe
+  const LOC={},pend={};
+  function loadT(i){if(LOC[i])return Promise.resolve(LOC[i]);if(pend[i])return pend[i];
+    return pend[i]=getJSON(`loc_${i}.json`,`loc_${i}`).then(a=>{LOC[i]=a;a.forEach(r=>{(HI[r[1]].locs=HI[r[1]].locs||[]).push(r)});if(FS.size)restyle();return a})}
+  const det=$('det'),home=$('home');
+  function bestRel(pv){let b=null;pv.forEach(p=>{if(p[4]&&p[1]<=3&&(!b||p[2]>b[2]||(p[2]==b[2]&&p[3]>b[3])))b=p});return b}
+  const sp=p=>(p[2]==0&&p[3]==0)?'under 0.2/0.2':`${fmt(p[2])}/${fmt(p[3])}`;
+  const bn=n=>String(n).replace(/,?\s+(Inc|LLC|L\.L\.C|Corp|Corporation|Co)\.?$/i,'').replace(/Telecommunications/g,'Telecom');
+  function locHTML(r){const pv=r[5],fl=r[6],b=bestRel(pv);
+    const others=pv.filter(p=>p!==b).map(p=>`${esc(bn(D.brands[p[0]]))} (${D.tech[p[1]]} ${sp(p)})`);
+    const fu=[...new Set(fl.map(f=>`<span title="${esc(D.projs[f[1]])}">${esc(D.progs[f[0]])}${f[5]?' (built)':''}</span>`))];
+    return `<div class="loc"><span class="dot" style="background:${SC[r[2]]}"></span><span class="id">${esc(r[0])}</span>${r[3]?'<span class="tag r2">Round 2</span>':''}${r[4]=='B'?'<span class="tag rb">Business</span>':''}
+    <div><b>${SN[r[2]]}</b>${b?` &middot; ${esc(D.tech[b[1]])} ${sp(b)} &middot; ${esc(bn(D.brands[b[0]]))}`:' &middot; no reliable service'}</div>
+    <div class="t">${fu.length?'Funded: '+fu.join('; '):'Not funded'}</div>${others.length?`<div class="t">Also: ${others.join('; ')}</div>`:''}</div>`}
+  let curHex=null;
+  function openHex(h,focusId){curHex=h;if(selT!==h.t){selT=h.t;hiTribe(h.t);restyle()}const t=TL[h.t];det.innerHTML=`<button class="back" type="button" id="bk">&larr; ${esc(t)}</button><h2>${h.l?'Hex '+esc(h.l)+', ':''}near ${esc(h.p)}</h2>
+    <div class="kp"><div><b>${fmt(h.n)}</b><span>BSLs</span></div><div><b style="color:${SC[0]}">${fmt(h.s[0])}</b><span>unserved</span></div><div class="r2only"><b class="r2b">${fmt(h.r2)}</b><span>Round 2</span></div></div>
+    <div class="row" style="margin-bottom:6px"><select class="sel" id="flt" aria-label="Filter locations"><option value="">All locations</option><option value="r2" class="r2only">Round 2 only</option><option value="0">Unserved</option><option value="1">Underserved</option><option value="2">Served</option></select></div>
+    <a class="btn ghost" style="display:inline-flex;align-items:center;margin:8px 0;text-decoration:none" href="https://broadbandmap.fcc.gov/location-summary/fixed?version=jun2026&zoom=16&vlon=${h.lo}&vlat=${h.la}&br=r&speed=100_20&tech=1_2_3_7" target="_blank" rel="noopener">Open on FCC map</a> <a class="hint" style="margin-left:8px" href="https://www.google.com/maps?q=${h.la},${h.lo}" target="_blank" rel="noopener">Google Maps</a><div class="hint">On the FCC map, a red ring dot has no 100/20.</div><div id="ll">Loading…</div>`;
+    home.style.display='none';$('bk').onclick=()=>{drawList=null;showTribe(h.t,false,true)};
+    loadT(h.t).then(()=>{const draw=drawList=()=>{if(!$('ll'))return;const f=$('flt').value;let a=(h.locs||[]).filter(locOK).sort((x,y)=>y[3]-x[3]||x[2]-y[2]);
+      if(f=='r2')a=a.filter(r=>r[3]);else if(f!=='')a=a.filter(r=>r[2]==+f);
+      if(focusId)a.sort((x,y)=>(y[0]==focusId)-(x[0]==focusId));
+      const gp=[],gi={};a.forEach(r=>{const k=r[2]+'|'+r[3]+'|'+fpOf(r);if(gi[k]===undefined){gi[k]=gp.length;gp.push([])}gp[gi[k]].push(r)});
+      $('ll').innerHTML=a.length?gp.map(g=>locHTML(g[0])+(g.length>1?`<details class="more"><summary>${g.length-1} more identical</summary>${g.slice(1).map(locHTML).join('')}</details>`:'')).join(''):'<p class="note">No locations match.</p>'};$('flt').onchange=draw;draw()});
+    aside().scrollTop=0;
+  }
+  const aside=()=>document.querySelector('aside');
+  function showTribe(i,push,nofly){const x=ts.find(y=>y.i==i),t=TL[i],a=byT[i];
+    const zones={};a.filter(h=>h.r2&&h.z).forEach(h=>{(zones[h.z]=zones[h.z]||[]).push(h)});
+    const zr=Object.entries(zones).map(([z,hs])=>[z,hs.reduce((s,h)=>s+h.r2,0),hs.slice().sort((p,q)=>q.r2-p.r2)[0].p,hs]).sort((p,q)=>q[1]-p[1]);
+    det.innerHTML=`<button class="back" type="button" id="bk">&larr; All Tribes</button><h2>${esc(t)}</h2><div class="sub">${fmt(x.n)} BSLs &middot; ${a.length} hexes &middot; ${Math.round(x.s[2]/x.n*100)}% served</div>
+    <div class="kp"><button type="button" data-k="un"><b style="color:${SC[0]}">${fmt(x.s[0])}</b><span>unserved</span></button><button type="button" data-k="uu"><b style="color:${SC[1]}">${fmt(x.s[1])}</b><span>underserved</span></button><button type="button" data-k="sv"><b style="color:${SC[2]}">${fmt(x.s[2])}</b><span>served</span></button><button type="button" data-k="fu"><b>${fmt(x.f)}</b><span>funded</span></button><button type="button" data-k="nf"><b>${fmt(x.n-x.f)}</b><span>not funded</span></button><button type="button" class="r2only" data-k="r2"><b class="r2b">${fmt(x.r2)}</b><span>Round 2</span></button></div><div class="hint">Tap a box to filter the map.</div>
+    <div id="tprov" class="note">Loading…</div>
+    ${zr.length?`<div class="lab">Round 2 areas</div><table><thead><tr><th>Area</th><th class="r">Round 2</th><th>Largest hex near</th></tr></thead><tbody>${zr.map(([z,c,p])=>`<tr class="go" data-z="${esc(z)}"><td>${esc(z)}</td><td class="r">${c}</td><td>${esc(p)}</td></tr>`).join('')}</tbody></table>`:''}
+    `;
+    home.style.display='none';selT=i;hiTribe(i);syncChips();restyle();
+    $('bk').onclick=()=>{det.innerHTML='';home.style.display='';selT=null;hiTribe(null);restyle();history.replaceState(null,'',location.pathname+location.search);map.flyToBounds(L.latLngBounds(CFG.bounds),{duration:.6})};
+    det.querySelectorAll('tr.go').forEach(r=>r.onclick=()=>{const hs=zones[r.dataset.z];map.flyToBounds(L.latLngBounds(hs.flatMap(h=>h.b)),{maxZoom:14,padding:[40,40],duration:.6})});
+    if(!nofly)map.flyToBounds(tb[t]||L.latLngBounds(a.flatMap(h=>h.b)),{padding:[20,20],duration:.6});
+    if(push)location.hash=slug(t);
+    loadT(i).then(rows=>{const pc={},fc={};rows.forEach(r=>{const s=new Set();r[5].forEach(p=>s.add(bn(D.brands[p[0]])+' ('+D.tech[p[1]]+')'));s.forEach(k=>pc[k]=(pc[k]||0)+1);const g=new Set(r[6].map(f=>D.progs[f[0]]));g.forEach(k=>fc[k]=(fc[k]||0)+1)});
+      const top=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]).slice(0,6);
+      $('tprov').innerHTML=`<div class="lab" style="margin-top:4px">Top providers</div><table><tbody>${top(pc).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="r">${fmt(v)}</td></tr>`).join('')||'<tr><td>None reported</td></tr>'}</tbody></table>
+      <div class="lab">Funding</div><table><tbody>${top(fc).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="r">${fmt(v)}</td></tr>`).join('')||'<tr><td>None</td></tr>'}</tbody></table>`});
+  }
+  $('tl').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(b)showTribe(+b.dataset.i,true)});
+  $('sf').addEventListener('submit',e=>{e.preventDefault();const v=$('q').value.trim();if(!v)return;msg.textContent='Searching…';
+    Promise.all(TL.map((_,i)=>loadT(i))).then(()=>{for(const i in LOC){const r=LOC[i].find(x=>x[0]==v);if(r){const h=HI[r[1]];msg.textContent=`${TL[h.t]}${h.l?', hex '+h.l:''}`;map.flyTo([h.la,h.lo],14,{duration:.6});openHex(h,v);return}}msg.textContent=`Not found on ${CFG.state} Tribal land.`})});
+  // Fabric drop-in
+  const fabL=L.layerGroup().addTo(map);
+  $('fab').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;msg.textContent='Reading Fabric file…';
+    Promise.all(TL.map((_,i)=>loadT(i))).then(()=>f.text()).then(txt=>{const st={};for(const i in LOC)LOC[i].forEach(r=>st[r[0]]=r);
+      const lines=txt.split(/\r?\n/),hd=lines[0].toLowerCase().split(',').map(s=>s.replace(/"/g,'').trim());const ci=hd.indexOf('location_id'),la=hd.indexOf('latitude'),lo=hd.indexOf('longitude');
+      if(ci<0||la<0||lo<0){msg.textContent='Need location_id, latitude and longitude columns.';return}
+      fabL.clearLayers();let k=0;for(let j=1;j<lines.length;j++){const c=lines[j].split(',');const r=st[(c[ci]||'').replace(/"/g,'')];if(!r)continue;
+        const m=L.circleMarker([+c[la],+c[lo]],{radius:r[3]?6:4,color:r[3]?'#C55A11':'#fff',weight:r[3]?2:1,fillColor:SC[r[2]],fillOpacity:.95}).addTo(fabL);m.bindPopup(locHTML(r),{maxWidth:320});k++}
+      msg.textContent=`Plotted ${fmt(k)} Tribal-land BSLs at exact locations.`;e.target.value=''})});
+  // ---- locked building layer
+const BL={},bpend={};const bldL=L.layerGroup().addTo(map);
+  const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+  async function derive(pw){META=META||await getJSON('bmeta.json','bmeta');const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw.trim().toLowerCase()),'PBKDF2',false,['deriveKey']);
+    return crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(META.salt),iterations:META.iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt'])}
+  async function dec(buf){const iv=buf.slice(0,12),ct=buf.slice(12);const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv},KEY,ct);
+    return JSON.parse(await new Response(new Blob([pt]).stream().pipeThrough(new DecompressionStream('gzip'))).text())}
+  const getBin=(f,id)=>{const el=document.getElementById(id);if(el)return Promise.resolve(b64(el.textContent.trim()));return fetch(f).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(a=>new Uint8Array(a))};
+  $('uf').addEventListener('submit',async e=>{e.preventDefault();const um=$('um');um.textContent='Checking…';
+    try{KEY=await derive($('pw').value);const chk=await dec(b64(META.check));if(chk!=='ok')throw 0;try{localStorage.setItem('tbm_pw',$('pw').value.trim().toLowerCase())}catch(_){}$('pw').value='';$('uf').style.display='none';um.innerHTML='<b style="color:#2e8b57">Unlocked.</b> Pick a Tribe and zoom in. <a href="#" id="lock" style="font-size:12px">Lock</a><div class="key"><span><i style="background:#2e8b57"></i>Served</span><span><i style="background:#e0a526"></i>Underserved</span><span><i style="background:#c0392b"></i>Unserved</span><span><i style="border:2px dashed #C55A11;width:7px;height:7px"></i>Round 2 guess</span></div>';$('lock').onclick=ev=>{ev.preventDefault();try{localStorage.removeItem('tbm_pw')}catch(_){}location.reload()};drawB()}
+    catch(_){KEY=null;try{localStorage.removeItem('tbm_pw')}catch(_){}um.innerHTML='<b style="color:#c0392b">That passphrase didn\'t work.</b>'}});
+  try{const sp=localStorage.getItem('tbm_pw');if(sp){$('pw').value=sp;$('uf').requestSubmit()}}catch(_){}
+  const REPO='AustinT-TR/tribal-broadband-maps';let CONF={};// key t|b -> id
+  const confKey=(t,b)=>t+'|'+b;
+  function lsGet(){try{return JSON.parse(localStorage.getItem('tbm_conf')||'{}')}catch(_){return{}}}
+  function lsSet(o){try{localStorage.setItem('tbm_conf',JSON.stringify(o))}catch(_){}}
+  async function loadConf(){let shared=[];try{shared=await fetch('confirm.json?'+Date.now()).then(r=>r.ok?r.json():[])}catch(_){}
+    CONF={};shared.forEach(c=>{if(c.id)CONF[confKey(c.t,c.b)]=c.id;else delete CONF[confKey(c.t,c.b)]});Object.assign(CONF,lsGet())}
+  const issueURL=(t,bi,id,undo)=>`https://github.com/${REPO}/issues/new?title=${encodeURIComponent(`${undo?'unconfirm':'confirm'} t${t} b${bi}${undo?'':' '+id}`)}&body=${encodeURIComponent('Submitted from the Tribal Broadband Map. Leave the title as is and click Submit.')}`;
+  const tok=()=>{try{return localStorage.getItem('tbm_tok')||''}catch(_){return''}};
+  const qGet=()=>{try{return JSON.parse(localStorage.getItem('tbm_q')||'[]')}catch(_){return[]}};
+  const qSet=q=>{try{localStorage.setItem('tbm_q',JSON.stringify(q))}catch(_){}};
+  async function postIssue(title,body){const r=await fetch(`https://api.github.com/repos/${REPO}/issues`,{method:'POST',headers:{'Authorization':'Bearer '+tok(),'Accept':'application/vnd.github+json'},body:JSON.stringify({title,body})});if(!r.ok)throw new Error(r.status);return r}
+  async function share(line){const q=qGet();q.push(line);qSet(q);if(!tok()){syncQ();return 'queued'}
+    try{const all=qGet();await postIssue(all.length==1?all[0]:`confirmations (${all.length})`,all.join('\n'));qSet([]);syncQ();return 'shared'}catch(e){syncQ();return 'queued'}}
+  function syncQ(){const q=qGet(),el=$('qbox');if(!el)return;el.innerHTML=q.length?`<b>${q.length}</b> confirmation${q.length>1?'s':''} waiting to share. <a href="https://github.com/${REPO}/issues/new?title=${encodeURIComponent('confirmations ('+q.length+')')}&body=${encodeURIComponent(q.join('\n'))}" target="_blank" rel="noopener" id="qshare">Share them all</a> (one GitHub tab, click Submit).`:''; const a=$('qshare');if(a)a.onclick=()=>setTimeout(()=>{qSet([]);syncQ()},300)}
+  function confirmID(t,bi,id,undo){const o=lsGet();const k=confKey(t,bi);if(undo){delete o[k];delete CONF[k]}else{o[k]=id;CONF[k]=id}lsSet(o);
+    const title=`${undo?'unconfirm':'confirm'} t${t} b${bi} ${undo?'':id}`.trim();
+    const url=`https://github.com/${REPO}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent('Submitted from the Tribal Broadband Map. Leave the title as is and click Submit.')}`;
+    share(`${undo?'unconfirm':'confirm'} t${t} b${bi}${undo?'':' '+id}`).then(st=>{const m=$('cm2');if(m)m.innerHTML=st=='shared'?'<b style="color:#2e8b57">Confirmed and shared.</b> It shows for everyone within about a minute.':'<b style="color:#2e8b57">Confirmed on this device.</b> It\'s queued to share (see the Building estimates section).'});
+    drawB();return url}
+  function loadB(i){if(BL[i])return Promise.resolve(BL[i]);if(bpend[i])return bpend[i];return bpend[i]=getBin(`bld_${i}.bin`,`bld_${i}`).then(dec).then(d=>BL[i]=d)}
+  const pri=r=>r[3]?-1:r[2];
+  function guesses(d,byId){if(d.g)return d.g;const g=d.g=new Array(d.b.length).fill(null);const cells={};
+    d.b.forEach((x,bi)=>{(cells[x[0]]=cells[x[0]]||[]).push(bi)});
+    const cen=bi=>{const co=d.b[bi][2];let a=0,o=0,k=co.length/2;for(let j=0;j<co.length;j+=2){a+=co[j];o+=co[j+1]}return[a/k,o/k*Math.cos(a/k*Math.PI/180)]};
+    for(const c in cells){const bs=cells[c],rows=d.c[c].map(id=>byId[id]).filter(Boolean);if(!rows.length)continue;
+      const gk=r=>r[3]?'r':''+r[2],cnt={};rows.forEach(r=>cnt[gk(r)]=(cnt[gk(r)]||0)+1);const keys=Object.keys(cnt);
+      const maj=keys.sort((a,b)=>cnt[b]-cnt[a])[0];const majRow=rows.find(r=>gk(r)==maj);
+      bs.forEach(bi=>g[bi]={st:majRow[2],r2:!!majRow[3],row:null,n:rows.length,maj:cnt[maj]});if(keys.length<2)continue;
+      const minr=rows.filter(r=>gk(r)!=maj).sort((a,b)=>pri(a)-pri(b));const P=bs.map(cen);
+      const iso=bs.map((_,a)=>{const ds=bs.map((_,b)=>a==b?1e9:Math.hypot(P[a][0]-P[b][0],P[a][1]-P[b][1])).sort((x,y)=>x-y);const k=Math.min(2,ds.length-1);return k<1?0:ds.slice(0,k).reduce((s,v)=>s+v,0)/k});
+      const ord=bs.map((bi,a)=>[bi,iso[a]]).sort((x,y)=>y[1]-x[1]);
+      minr.forEach((r,j)=>{if(j<ord.length)g[ord[j][0]]={st:r[2],r2:!!r[3],row:r,n:rows.length,maj:cnt[maj]}})}
+    return g}
+  function drawB(){bldL.clearLayers();if(!KEY||selT===null||map.getZoom()<13)return;const i=selT;
+    Promise.all([loadB(i),loadT(i)]).then(([d])=>{if(selT!==i||map.getZoom()<13)return;const byId={};LOC[i].forEach(r=>byId[r[0]]=r);const vb=map.getBounds().pad(.2);
+      const taken=new Set();d.b.forEach((x,bi)=>{const c=CONF[confKey(i,bi)];if(c)taken.add(c)});
+      d.b.forEach((x,bi)=>{const co=x[2];let inV=false;const pts=[];for(let k=0;k<co.length;k+=2){pts.push([co[k],co[k+1]]);if(!inV&&vb.contains([co[k],co[k+1]]))inV=true}if(!inV)return;
+        const cid=CONF[confKey(i,bi)];let rs=cid&&byId[cid]?[byId[cid]]:d.c[x[0]].map(id=>byId[id]).filter(r=>r&&!taken.has(r[0]));if(!rs.length)rs=d.c[x[0]].map(id=>byId[id]).filter(Boolean);if(FS.size&&!rs.some(locOK))return;
+        const G=guesses(d,byId)[bi];const col=G?SC[G.st]:SC[rs[0][2]];const r2=G?G.r2:rs.some(r=>r[3]);const gs=G&&G.row;
+        const ph=x[1]<0;const p=ph?L.circleMarker([pts.reduce((a,q)=>a+q[0],0)/pts.length,pts.reduce((a,q)=>a+q[1],0)/pts.length],{radius:8,color:r2?'#C55A11':'#1b2230',weight:2,dashArray:'3 3',fillColor:col,fillOpacity:.35}).addTo(bldL):L.polygon(pts,{color:r2?'#C55A11':gs?'#0b3d91':'#1b2230',weight:r2?3:gs?2.5:1,dashArray:gs?'4 3':null,fillColor:col,fillOpacity:.9}).addTo(bldL);if(cid)p.bindTooltip('&#10003;',{permanent:map.getZoom()>=16,direction:'center',className:'hxl'});
+        p.on('click',ev=>{L.DomEvent.stopPropagation(ev);openBld(i,bi,x,d,byId,taken)})})})}
+  function guessHTML(G){if(!G||G.n<2)return'';if(G.row)return`<div class="guess" style="border-color:${G.r2?'#C55A11':'#0b3d91'}"><b>Best guess: ${esc(G.row[0])}</b> ${G.r2?'<span class="tag r2">Round 2</span>':'('+SN[G.st].toLowerCase()+')'}<div class="hint" style="margin-top:3px">The odd one out of ${G.n} IDs here, placed on the most isolated building. Verify on the FCC map.</div></div>`;
+    return`<p class="hint"><b>Best guess:</b> one of ${G.maj} ${SN[G.st].toLowerCase()} IDs.${G.n>G.maj?' The odd one out is on the dashed building.':''}</p>`}
+  const fpOf=r=>r[5].map(p=>p[0]+'.'+p[1]+'.'+p[2]+'.'+p[3]).sort().join(';')+'#'+r[4];
+  function openBld(i,bi,x,d,byId,taken,force,cleared){const co=x[2];let la=0,lo=0,k=co.length/2;for(let j=0;j<co.length;j+=2){la+=co[j];lo+=co[j+1]}la/=k;lo/=k;
+    const cid=cleared?null:(force||CONF[confKey(i,bi)]);const all=d.c[x[0]].map(id=>byId[id]).filter(Boolean);const cand=cid?all.filter(r=>r[0]==cid):all.filter(r=>!taken.has(r[0]));
+    const grp={};cand.forEach(r=>{(grp[fpOf(r)]=grp[fpOf(r)]||[]).push(r)});
+    const fcc=`https://broadbandmap.fcc.gov/location-summary/fixed?version=jun2026&zoom=18&vlon=${lo.toFixed(6)}&vlat=${la.toFixed(6)}&br=r&speed=100_20&tech=1_2_3_4_5_6_7_8`;
+    det.innerHTML=`<button class="back" type="button" id="bk">&larr; ${esc(TL[i])}</button><h2>${x[1]<0?'No building found':'Estimated BSL building'}</h2><div class="sub">${x[1]<0?`${d.c[x[0]].length} BSL${d.c[x[0]].length>1?'s':''} here, but the footprint data has no building in this spot. Often new construction the imagery predates, which is common for Round 2 locations. Placed at the center of the area; use the FCC map for the real spot.`:'Estimate score '+x[1]}</div>
+    ${guessHTML(guesses(d,byId)[bi])}
+    <a class="btn ghost" style="display:inline-flex;align-items:center;margin:8px 0;text-decoration:none" href="${fcc}" target="_blank" rel="noopener">Open on FCC map</a>
+    <div id="cg">${Object.values(grp).map(g=>`<div style="border:1px solid var(--line);border-radius:6px;padding:6px 8px;margin:8px 0">${g.length>1?`<div class="hint"><b>${g.length} identical IDs.</b> Any one works.</div>`:''}${locHTML(g[0])}${g.length>1?`<details class="more"><summary>Show all ${g.length}</summary>${g.slice(1).map(r=>locHTML(r)).join('')}</details>`:''}</div>`).join('')}</div><div id="cm" class="note"></div>`;
+    home.style.display='none';$('bk').onclick=()=>showTribe(i,false,true);document.querySelector('aside').scrollTop=0;
+}
+  map.on('zoomend moveend',drawB);map.on('zoomend',()=>{if(KEY)H.forEach(h=>h.layer.setStyle(styleOf(h)))});
+  const _rs=restyle;restyle=function(){_rs();drawB()};
+  function fromHash(){const s=location.hash.slice(1);const i=TL.findIndex(t=>slug(t)==s);if(i>=0)showTribe(i,false)}
+  window.addEventListener('hashchange',fromHash);
+  syncChips();restyle();fromHash();
+}
+}
+</script>
+</body>
+</html>

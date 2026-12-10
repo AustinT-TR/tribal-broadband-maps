@@ -181,7 +181,7 @@ function run(D){
   function restyle(){H.forEach(h=>h.layer.setStyle(styleOf(h)));$('leg').innerHTML=FS.size&&mode=='st'?`<span>Hexes shaded by how many BSLs match your filter (darker = more). Hover a hex for its full breakdown.</span>`:legs[mode]+'<span>Hover a hex for its breakdown.</span>';labels()}
   $('mode').addEventListener('change',e=>{mode=e.target.value;restyle()});
   function labels(){const z=map.getZoom();H.forEach(h=>{if(h.layer.getTooltip()){z>=11&&mode!='fu'&&visible(h)?h.layer.openTooltip():h.layer.closeTooltip()}});
-    if(z<9){if(!map.hasLayer(tnL))tnL.addTo(map)}else map.removeLayer(tnL);drawPlaces()}
+    if(z<9&&z>=(CFG.tnMin||0)){if(!map.hasLayer(tnL))tnL.addTo(map)}else map.removeLayer(tnL);drawPlaces()}
   map.on('zoomend moveend',labels);
   // tribe list
   const ts=TL.map((t,i)=>{const a=byT[i];return{t,i,n:a.reduce((x,h)=>x+h.n,0),s:[0,1,2].map(k=>a.reduce((x,h)=>x+h.s[k],0)),f:a.reduce((x,h)=>x+h.f,0),r2:a.reduce((x,h)=>x+h.r2,0)}}).sort((a,b)=>b.n-a.n);
